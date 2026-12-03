@@ -1,0 +1,9 @@
+data/
+eval_reports/
+ui/node_modules/
+ui/dist/
+ui/dist-*/
+**/__pycache__/
+*.pyc
+*.log
+deploy/.env

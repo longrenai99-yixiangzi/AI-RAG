@@ -1,0 +1,20 @@
+services:
+  rag-v2:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: design-kb-rag-v2
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${RAG_V2_PORT:-8899}:8899"
+    volumes:
+      - ../data:/app/rag_v2/data
+      - ../../models:/app/models:ro
+    environment:
+      - RAG_V2_DATA_DIR=/app/rag_v2/data
+      - RAG_V2_MODELS_DIR=/app/models
+      - RAG_V2_DEVICE=cpu
+      - HF_HUB_OFFLINE=1
+      - TRANSFORMERS_OFFLINE=1

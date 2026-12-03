@@ -1,0 +1,16 @@
+/data/
+/eval_reports/
+/static/dist/
+/ui/evaluation/
+/ui/node_modules/
+/ui/dist/
+/ui/dist-*/
+*.sqlite
+*.sqlite3
+*.db
+*.npy
+*.npz
+*.safetensors
+.env
+.env.*
+!deploy/.env.example

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>设计管理企业知识库 · AI 问答 v2</title>
+  <style>
+    :root {
+      --bg: #f5f7fb; --card: #ffffff; --border: #e2e8f0; --text: #1e293b;
+      --muted: #64748b; --primary: #1d4ed8; --primary-soft: #eff6ff; --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; }
+    button { cursor: pointer; font-family: inherit; }
+    .sidebar { width: 270px; background: #0f172a; color: #e2e8f0; display: flex; flex-direction: column; padding: 14px; gap: 10px; flex-shrink: 0; }
+    .brand { font-weight: 700; font-size: 16px; padding: 4px 6px; color: #fff; }
+    .brand small { display: block; font-size: 11px; color: #94a3b8; font-weight: 400; margin-top: 2px; }
+    .new-btn { background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 9px 12px; font-weight: 600; }
+    .conv-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .conv-item { background: transparent; border: none; color: #cbd5e1; text-align: left; padding: 8px 10px; border-radius: 6px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+    .conv-item:hover, .conv-item.active { background: #1e293b; color: #fff; }
+    .conv-item .del { opacity: 0.5; font-size: 12px; padding: 0 4px; }
+    .conv-item .del:hover { opacity: 1; color: #f87171; }
+    .user-box { border-top: 1px solid #1e293b; padding-top: 10px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .user-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .user-actions button { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar { background: var(--card); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
+    .messages { flex: 1; overflow-y: auto; padding: 20px 10%; display: flex; flex-direction: column; gap: 16px; }
+    .msg { max-width: 880px; padding: 14px 18px; border-radius: 12px; line-height: 1.65; font-size: 14px; }
+    .msg.user { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+    .msg.assistant { align-self: flex-start; background: var(--card); border: 1px solid var(--border); width: 100%; }
+    .msg.assistant table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 13px; }
+    .msg.assistant th, .msg.assistant td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    .msg.assistant th { background: #f8fafc; }
+    .cite-tag { display: inline-block; background: var(--primary-soft); color: var(--primary); font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 4px; margin: 0 2px; cursor: pointer; }
+    .citations { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .cite-card { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+    .cite-card summary { cursor: pointer; font-weight: 600; color: #334155; }
+    .cite-card pre { white-space: pre-wrap; font-family: inherit; color: #475569; margin: 6px 0 0; }
+    .meta-line { font-size: 11px; color: var(--muted); margin-top: 6px; }
+    .composer { background: var(--card); border-top: 1px solid var(--border); padding: 12px 10%; display: flex; gap: 10px; }
+    .composer textarea { flex: 1; resize: none; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; outline: none; }
+    .composer textarea:focus { border-color: var(--primary); }
+    .composer button { background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 0 20px; font-weight: 600; }
+    .composer button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); display: flex; align-items: center; justify-content: center; z-index: 50; }
+    .modal { background: #fff; border-radius: 12px; padding: 24px; width: 380px; max-width: 92vw; box-shadow: 0 12px 32px rgba(0,0,0,0.15); }
+    .modal.wide { width: 760px; max-height: 85vh; overflow-y: auto; }
+    .modal h2 { margin: 0 0 14px; font-size: 18px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+    .err { color: var(--danger); font-size: 12px; margin: 6px 0; }
+    .hidden { display: none !important; }
+    .admin-tabs { display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .admin-tabs button { border: 1px solid var(--border); background: #f8fafc; padding: 6px 12px; border-radius: 6px; }
+    .admin-tabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .admin-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    .admin-table th, .admin-table td { border: 1px solid var(--border); padding: 6px; text-align: left; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">设计管理知识库<small>RAG v2 · 内网流式版</small></div>
+    <button class="new-btn" id="newChatBtn">+ 新建对话</button>
+    <div class="conv-list" id="convList"></div>
+    <div class="user-box">
+      <div id="userInfo">未登录</div>
+      <div class="user-actions">
+        <button id="adminBtn" class="hidden">管理后台</button>
+        <button id="logoutBtn">退出登录</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <span id="statusText">就绪</span>
+      <span>支持多轮追问 · 原文角标溯源 · 流式直答</span>
+    </div>
+    <div class="messages" id="messages"></div>
+    <form class="composer" id="chatForm">
+      <textarea id="questionInput" rows="2" placeholder="输入业务问题，支持连续追问（Ctrl+Enter 或 Enter 发送，Shift+Enter 换行）..."></textarea>
+      <button type="submit" id="sendBtn">发送</button>
+    </form>
+  </main>
+
+  <div class="overlay" id="loginModal">
+    <form class="modal" id="loginForm">
+      <h2>内网知识库登录</h2>
+      <div class="field"><label>账号</label><input id="loginUser" required autocomplete="username" /></div>
+      <div class="field"><label>密码</label><input id="loginPass" type="password" required autocomplete="current-password" /></div>
+      <div class="err" id="loginErr"></div>
+      <button class="new-btn" style="width:100%" type="submit">登录</button>
+    </form>
+  </div>
+
+  <div class="overlay hidden" id="adminModal">
+    <div class="modal wide">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 style="margin:0">管理员控制台</h2>
+        <button onclick="document.getElementById('adminModal').classList.add('hidden')">关闭</button>
+      </div>
+      <div class="admin-tabs">
+        <button class="active" data-tab="usage">费用与审计</button>
+        <button data-tab="users">用户与额度</button>
+        <button data-tab="blacklist">敏感黑名单</button>
+        <button data-tab="upload">上传资料</button>
+      </div>
+      <div id="adminBody"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let currentConvId = null;
+    let busy = false;
+
+    const $ = id => document.getElementById(id);
+
+    async function api(path, opts = {}) {
+      const res = await fetch('/api/v2' + path, {
+        credentials: 'same-origin',
+        headers: opts.body instanceof FormData ? {} : { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+        ...opts,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(err.detail || res.statusText);
+      }
+      return res.json();
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function renderMarkdown(text) {
+      let html = escapeHtml(text);
+      // Tables
+      html = html.replace(/((?:^\|.+\|\s*\n)+)/gm, block => {
+        const lines = block.trim().split('\n');
+        if (lines.length < 2) return block;
+        const rows = lines.filter((_, i) => i !== 1).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
+        if (!rows.length) return block;
+        const thead = '<thead><tr>' + rows[0].map(c => `<th>${c}</th>`).join('') + '</tr></thead>';
+        const tbody = '<tbody>' + rows.slice(1).map(r => '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>').join('') + '</tbody>';
+        return `<table>${thead}${tbody}</table>`;
+      });
+      html = html.replace(/^### (.+)$/gm, '<h4>$1</h4>').replace(/^## (.+)$/gm, '<h3>$1</h3>').replace(/^# (.+)$/gm, '<h2>$1</h2>');
+      html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/\[(\d+)\]/g, '<span class="cite-tag" data-cite="$1">[$1]</span>');
+      html = html.replace(/\n/g, '<br/>');
+      return html;
+    }
+
+    function renderCitations(citations, msgEl) {
+      if (!citations || !citations.length) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'citations';
+      for (const c of citations) {
+        const d = document.createElement('details');
+        d.className = 'cite-card';
+        d.dataset.citeId = c.citation_id;
+        d.innerHTML = `<summary>[${c.citation_id}] ${escapeHtml(c.display_name)} · ${escapeHtml(c.display_location || '')}</summary><pre>${escapeHtml(c.context_text || c.excerpt || '')}</pre>`;
+        wrap.appendChild(d);
+      }
+      msgEl.appendChild(wrap);
+    }
+
+    function appendMsg(role, content, citations = [], meta = null) {
+      const box = $('messages');
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      const body = document.createElement('div');
+      body.className = 'msg-body';
+      body.innerHTML = role === 'user' ? escapeHtml(content).replace(/\n/g, '<br/>') : renderMarkdown(content);
+      div.appendChild(body);
+      if (role === 'assistant') {
+        renderCitations(citations, div);
+        if (meta && meta.timings_ms) {
+          const m = document.createElement('div');
+          m.className = 'meta-line';
+          m.textContent = `检索 ${meta.timings_ms.total_ms || '-'}ms · 费用约 ¥${(meta.cost_cny || 0).toFixed(4)}`;
+          div.appendChild(m);
+        }
+      }
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return { div, body };
+    }
+
+    async function loadConversations() {
+      const data = await api('/conversations');
+      const list = $('convList');
+      list.innerHTML = '';
+      for (const c of data.items) {
+        const btn = document.createElement('button');
+        btn.className = 'conv-item' + (c.id === currentConvId ? ' active' : '');
+        btn.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.title)}</span><span class="del" title="删除">✕</span>`;
+        btn.onclick = async e => {
+          if (e.target.classList.contains('del')) {
+            e.stopPropagation();
+            await api('/conversations/' + c.id, { method: 'DELETE' });
+            if (currentConvId === c.id) { currentConvId = null; $('messages').innerHTML = ''; }
+            await loadConversations();
+            return;
+          }
+          await openConversation(c.id);
+        };
+        list.appendChild(btn);
+      }
+    }
+
+    async function openConversation(cid) {
+      const conv = await api('/conversations/' + cid);
+      currentConvId = cid;
+      $('messages').innerHTML = '';
+      for (const m of conv.messages) {
+        appendMsg(m.role, m.content, m.citations || [], m.meta || null);
+      }
+      await loadConversations();
+    }
+
+    async function initApp() {
+      try {
+        const me = await api('/auth/me');
+        currentUser = me.user;
+        $('loginModal').classList.add('hidden');
+        $('userInfo').textContent = `${currentUser.display_name} (${currentUser.username} · ${currentUser.role})`;
+        $('adminBtn').classList.toggle('hidden', currentUser.role !== 'admin');
+        const h = await fetch('/health').then(r => r.json());
+        $('statusText').textContent = `已加载 ${h.documents} 份资料 · 模型 ${h.model}`;
+        await loadConversations();
+      } catch {
+        $('loginModal').classList.remove('hidden');
+      }
+    }
+
+    $('loginForm').onsubmit = async e => {
+      e.preventDefault();
+      $('loginErr').textContent = '';
+      try {
+        await api('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value }),
+        });
+        await initApp();
+      } catch (err) {
+        $('loginErr').textContent = err.message;
+      }
+    };
+
+    $('logoutBtn').onclick = async () => {
+      await api('/auth/logout', { method: 'POST' });
+      currentUser = null;
+      currentConvId = null;
+      $('messages').innerHTML = '';
+      $('loginModal').classList.remove('hidden');
+    };
+
+    $('newChatBtn').onclick = () => {
+      currentConvId = null;
+      $('messages').innerHTML = '';
+      loadConversations();
+    };
+
+    $('messages').onclick = e => {
+      if (e.target.classList.contains('cite-tag')) {
+        const cid = e.target.dataset.cite;
+        const msg = e.target.closest('.msg');
+        const card = msg?.querySelector(`details[data-cite-id="${cid}"]`);
+        if (card) { card.open = true; card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+      }
+    };
+
+    async function sendMessage() {
+      const q = $('questionInput').value.trim();
+      if (!q || busy) return;
+      busy = true;
+      $('sendBtn').disabled = true;
+      $('questionInput').value = '';
+      appendMsg('user', q);
+      const { div, body } = appendMsg('assistant', '正在检索相关资料…');
+      let acc = '';
+      let citations = [];
+
+      try {
+        const res = await fetch('/api/v2/chat/stream', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q, conversation_id: currentConvId }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(err.detail || res.statusText);
+        }
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const parts = buf.split('\n\n');
+          buf = parts.pop() || '';
+          for (const part of parts) {
+            const evMatch = part.match(/^event:\s*(.+)$/m);
+            const dataMatch = part.match(/^data:\s*(.+)$/m);
+            if (!evMatch || !dataMatch) continue;
+            const ev = evMatch[1].trim();
+            const payload = JSON.parse(dataMatch[1]);
+            if (ev === 'meta') {
+              currentConvId = payload.conversation_id;
+              citations = payload.citations || [];
+              body.innerHTML = '已检索到 ' + citations.length + ' 条参考资料，正在生成回答…';
+            } else if (ev === 'delta') {
+              acc += payload.text;
+              body.innerHTML = renderMarkdown(acc);
+              $('messages').scrollTop = $('messages').scrollHeight;
+            } else if (ev === 'done') {
+              renderCitations(citations, div);
+              if (payload.meta) {
+                const m = document.createElement('div');
+                m.className = 'meta-line';
+                m.textContent = `首字 ${payload.meta.timings_ms?.ttft_ms || '-'}ms · 总耗时 ${payload.meta.timings_ms?.total_ms || '-'}ms · 费用约 ¥${(payload.meta.cost_cny || 0).toFixed(4)}`;
+                div.appendChild(m);
+              }
+              await loadConversations();
+            } else if (ev === 'error') {
+              body.innerHTML = `<span class="err">${escapeHtml(payload.detail)}</span>`;
+            }
+          }
+        }
+      } catch (err) {
+        body.innerHTML = `<span class="err">${escapeHtml(err.message)}</span>`;
+      } finally {
+        busy = false;
+        $('sendBtn').disabled = false;
+      }
+    }
+
+    $('chatForm').onsubmit = e => { e.preventDefault(); sendMessage(); };
+    $('questionInput').onkeydown = e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    };
+
+    // Admin panel
+    async function loadAdminTab(tab) {
+      document.querySelectorAll('.admin-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      const body = $('adminBody');
+      if (tab === 'usage') {
+        const u = await api('/admin/usage');
+        body.innerHTML = `<p>今日调用：<b>${u.today_requests}</b> 次（¥${u.today_cost_cny} / 上限 ¥${u.daily_budget_cny}） · 本月调用：<b>${u.month_requests}</b> 次（¥${u.month_cost_cny} / 上限 ¥${u.monthly_budget_cny}）</p>
+        <table class="admin-table"><thead><tr><th>时间</th><th>用户</th><th>问题</th><th>耗时</th><th>费用</th><th>状态</th></tr></thead><tbody>` +
+        u.recent.map(r => `<tr><td>${escapeHtml(r.created_at)}</td><td>${escapeHtml(r.username||'')}</td><td>${escapeHtml(r.question)}</td><td>${r.total_ms}ms</td><td>¥${Number(r.cost_cny).toFixed(4)}</td><td>${escapeHtml(r.status)}</td></tr>`).join('') +
+        `</tbody></table>`;
+      } else if (tab === 'users') {
+        const d = await api('/admin/users');
+        body.innerHTML = `<form id="addUserForm" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <input name="username" placeholder="账号" required style="width:110px"/>
+          <input name="display_name" placeholder="姓名" required style="width:110px"/>
+          <input name="password" type="password" placeholder="密码(>=6位)" required style="width:120px"/>
+          <select name="role"><option value="user">普通用户</option><option value="admin">管理员</option></select>
+          <input name="daily_limit" type="number" value="100" style="width:80px"/>
+          <button type="submit">新增账号</button>
+        </form>
+        <table class="admin-table"><thead><tr><th>账号</th><th>姓名</th><th>角色</th><th>日限额</th><th>状态</th><th>操作</th></tr></thead><tbody>` +
+        d.items.map(u => `<tr><td>${escapeHtml(u.username)}</td><td>${escapeHtml(u.display_name)}</td><td>${u.role}</td><td>${u.daily_limit}</td><td>${u.is_active?'启用':'停用'}</td><td><button onclick="toggleUser('${u.id}',${!u.is_active})">${u.is_active?'停用':'启用'}</button></td></tr>`).join('') +
+        `</tbody></table>`;
+        $('addUserForm').onsubmit = async e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          await api('/admin/users', { method: 'POST', body: JSON.stringify({ username: fd.get('username'), display_name: fd.get('display_name'), password: fd.get('password'), role: fd.get('role'), daily_limit: Number(fd.get('daily_limit')) }) });
+          loadAdminTab('users');
+        };
+      } else if (tab === 'blacklist') {
+        const d = await api('/admin/blacklist');
+        body.innerHTML = `<form id="addBlForm" style="display:flex;gap:6px;margin-bottom:10px">
+          <input name="pattern" placeholder="文件名或关键词匹配（如 *涉密* 或 具体文件名）" required style="flex:1"/>
+          <input name="note" placeholder="备注" style="width:180px"/>
+          <button type="submit">添加过滤规则</button>
+        </form>
+        <table class="admin-table"><thead><tr><th>规则</th><th>备注</th><th>添加人</th><th>操作</th></tr></thead><tbody>` +
+        d.items.map(r => `<tr><td>${escapeHtml(r.pattern)}</td><td>${escapeHtml(r.note)}</td><td>${escapeHtml(r.created_by)}</td><td><button onclick="delBl('${r.id}')">删除</button></td></tr>`).join('') +
+        `</tbody></table>`;
+        $('addBlForm').onsubmit = async e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          await api('/admin/blacklist', { method: 'POST', body: JSON.stringify({ pattern: fd.get('pattern'), note: fd.get('note') }) });
+          loadAdminTab('blacklist');
+        };
+      } else if (tab === 'upload') {
+        body.innerHTML = `<form id="uploadForm"><p>支持上传 .md / .txt / .docx / .xlsx / .pptx / .pdf（自动切片向量化入库）：</p>
+          <input type="file" name="file" required /> <button type="submit">上传并入库</button><div id="uploadMsg" style="margin-top:8px"></div></form>`;
+        $('uploadForm').onsubmit = async e => {
+          e.preventDefault();
+          const file = e.target.file.files[0];
+          if (!file) return;
+          $('uploadMsg').textContent = '正在解析并向量化入库，请稍候…';
+          try {
+            const buf = await file.arrayBuffer();
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i += 8192) {
+              bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+            }
+            const r = await api('/admin/upload', {
+              method: 'POST',
+              body: JSON.stringify({ file_name: file.name, content_base64: btoa(bin) }),
+            });
+            $('uploadMsg').textContent = `完成：${r.file_name}（状态 ${r.status}，新增 ${r.chunks_added} 个片段）`;
+          } catch (err) {
+            $('uploadMsg').textContent = '失败：' + err.message;
+          }
+        };
+      }
+    }
+
+    window.toggleUser = async (id, active) => {
+      await api('/admin/users/' + id, { method: 'PATCH', body: JSON.stringify({ is_active: active }) });
+      loadAdminTab('users');
+    };
+    window.delBl = async id => {
+      await api('/admin/blacklist/' + id, { method: 'DELETE' });
+      loadAdminTab('blacklist');
+    };
+    $('adminBtn').onclick = () => { $('adminModal').classList.remove('hidden'); loadAdminTab('usage'); };
+    document.querySelectorAll('.admin-tabs button').forEach(b => { b.onclick = () => loadAdminTab(b.dataset.tab); });
+
+    initApp();
+  </script>
+</body>
+</html>

@@ -65,3 +65,6 @@ def validate_claims(
         missing_evidence_claims=missing,
         errors=errors,
     )
+
+
+TIMED_HEADING = re.compile(r'^\s*[^。；;！？!?\n]{0,48}[（(][^（）()\n]{0,16}(?:\d+|[一二三四五六七八九十两]+)\s*(?:个\s*)?(?:工作日|小时|分钟|天|日)\s*(?:内|前|后)[^（）()\n]{0,16}[）)]\s*$')

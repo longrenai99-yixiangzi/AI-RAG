@@ -579,3 +579,8 @@ def design_depth_stages(question: str) -> list[str]:
         return []
     names = re.findall(r'方案(?:设计)?|初步设计|施工图(?:设计)?', question)
     return list(dict.fromkeys(name if name.endswith('设计') else name + '设计' for name in names))
+
+
+def without_process_comparison(question: str) -> str:
+    # "对比A及B，提出…" describes how a review was done; the clause does not ask for a comparison.
+    return re.sub(r"对比[^，,。？?；;]{2,30}[，,](?=\s*(?:提出|发现|形成|梳理|审查))", "", question)

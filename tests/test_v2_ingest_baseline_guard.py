@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -10,6 +11,7 @@ def test_alternate_base_stops_before_workflow(tmp_path):
     config.write_text(json.dumps(values), encoding='utf-8')
     env = os.environ.copy()
     env['RAG_PRIVATE_PROJECT_MARKERS'] = str(config)
+    env['RAG_PRIVATE_PROJECT_MARKERS_SHA256'] = hashlib.sha256(config.read_bytes()).hexdigest()
     env['RAG_V2_REVIEW_WIKI_DIR'] = str(tmp_path)
     env['RAG_API_KEY'] = 'LOCAL_TEST_ONLY'
     result = subprocess.run([sys.executable, '-m', 'rag_v2.ingest_drawing_review_cards', '--allow-any-base'],

@@ -4,7 +4,7 @@
 
 `app.trial.candidate_platform:trial_app` 需要单独提供与本机运行版本一致的候选包、配置和模型，并先核验路径、版本及资源。公网模型调用仍须按实际资料范围和预算单独授权，源码上传不会启用模型或重启服务。
 
-启用历史问答修复时，须通过 `RAG_R22_OVERRIDE_PATH` 指定本机核定的覆盖文件，并通过 `RAG_PRIVATE_PROJECT_MARKERS` 提供必要的私有核对项；覆盖文件必须与原修复计划的哈希和题目一致。缺少配置时不会自动套用修复。
+启用历史问答修复时，须通过 `RAG_R22_OVERRIDE_PATH` 指定本机核定的覆盖文件，并通过 `RAG_PRIVATE_PROJECT_MARKERS` 和 `RAG_PRIVATE_PROJECT_MARKERS_SHA256` 提供经哈希核验的私有核对项；覆盖文件必须与原修复计划的哈希和题目一致。缺少配置时不会自动套用修复。
 
 `app.trial.unified_preview` 是历史预览入口，导入时会尝试读取本机候选资料并初始化组件；它不适合在缺少数据或资源门禁时直接导入。需要使用时应先准备隔离环境，并按独立方案确认。
 

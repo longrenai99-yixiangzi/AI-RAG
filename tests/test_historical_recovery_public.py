@@ -30,6 +30,7 @@ def test_private_expert_marker_is_checked_against_original(tmp_path, monkeypatch
     markers = tmp_path / 'markers.json'
     markers.write_text(json.dumps({'m0192': '合成人名'}, ensure_ascii=False), encoding='utf-8')
     monkeypatch.setenv('RAG_PRIVATE_PROJECT_MARKERS', str(markers))
+    monkeypatch.setenv('RAG_PRIVATE_PROJECT_MARKERS_SHA256', hashlib.sha256(markers.read_bytes()).hexdigest())
     source = tmp_path / 'synthetic.docx'
     with ZipFile(source, 'w') as archive:
         archive.writestr('word/document.xml', '合成人名')

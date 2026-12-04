@@ -102,3 +102,40 @@ def chunk_blocks(blocks: list[SourceBlock]) -> list[Chunk]:
             )
             ordinal += 1
     return chunks
+
+
+def tokenizer_bounded_chunks(chunks,tokenizer,max_tokens=1024):
+    """Split only over-budget inputs, keeping exact spans and their parent location."""
+    from dataclasses import replace
+    import uuid,re
+    result=[]
+    special=tokenizer.num_special_tokens_to_add(pair=False)
+    if max_tokens<=special:raise ValueError("Token budget has no room for content")
+    for chunk in chunks:
+        if len(tokenizer.encode(chunk.text,add_special_tokens=True))<=max_tokens:
+            result.append(replace(chunk,ordinal=len(result)));continue
+        start=0
+        while start<len(chunk.text):
+            tail=chunk.text[start:]
+            offsets=tokenizer(tail,add_special_tokens=False,return_offsets_mapping=True)['offset_mapping']
+            offsets=[(a,b) for a,b in offsets if b>a]
+            if not offsets:raise ValueError("Tokenizer returned no usable offsets for remaining text")
+            count=min(len(offsets),max_tokens-special)
+            end=offsets[count-1][1]
+            boundaries=[m.end() for m in re.finditer(r'[。！？；;\n]',tail[:end]) if m.end()>end//2]
+            if count<len(offsets) and boundaries:end=boundaries[-1]
+            while len(tokenizer.encode(tail[:end],add_special_tokens=True))>max_tokens:
+                earlier=[b for a,b in offsets if b<end]
+                if not earlier:raise ValueError('A single token span exceeds the encoding budget')
+                end=earlier[-1]
+            if end<=0:raise ValueError('Encoding split made no progress')
+            text=tail[:end]
+            location={**(chunk.location or {}),'encoding_parent_chunk_id':chunk.chunk_id,
+                      'encoding_char_start':start,'encoding_char_end':start+end,'encoding_split':'EXACT_TOKEN_BUDGET'}
+            key=str(uuid.uuid5(uuid.NAMESPACE_URL,chunk.chunk_id+'|'+str(start)+'|'+str(start+end)))
+            result.append(replace(chunk,chunk_id=key,ordinal=len(result),text=text,location=location));start+=end
+    assert all(len(tokenizer.encode(c.text,add_special_tokens=True))<=max_tokens for c in result)
+    import hashlib
+    return [replace(c,location={**c.location,'encoding_token_count':len(tokenizer.encode(c.text,add_special_tokens=True)),
+            'encoding_input_sha256':hashlib.sha256(c.text.encode()).hexdigest(),'encoding_max_tokens':max_tokens,
+            'encoding_input_format':'CHUNK_TEXT_NO_HEADING'}) for c in result]

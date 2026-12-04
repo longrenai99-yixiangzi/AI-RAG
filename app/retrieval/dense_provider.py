@@ -60,6 +60,9 @@ class BGEM3DenseProvider:
             return []
         self.load()
         assert self.model is not None
+        tokens = self.model.tokenizer(list(texts), truncation=False, padding=False)
+        if any(len(row) > 1024 for row in tokens['input_ids']):
+            raise ValueError('BGE-M3 input exceeds 1024 tokens; split or shorten it before encoding, never silently truncate')
         result = self.model.encode(  # type: ignore[attr-defined]
             list(texts),
             batch_size=self.batch_size,

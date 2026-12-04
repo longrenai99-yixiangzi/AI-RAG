@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
 from typing import Any
 
@@ -34,13 +35,17 @@ class XLSXLoader:
 
         workbook: Any = None
         try:
-            workbook = load_workbook(path, read_only=True, data_only=True)
+            workbook = load_workbook(path, read_only=True, data_only=True, keep_links=False)
             sheet_names = list(workbook.sheetnames)
-            blocks = [
-                block
-                for sheet in workbook.worksheets
-                if (block := self._build_sheet_block(sheet, path, document_id)) is not None
-            ]
+            if os.environ.get('RAG_XLSX_NATIVE_ROWS') == '1':
+                workbook.close(); workbook = None
+                from app.ingestion.xlsx_regions import sparse_workbook_rows
+                blocks = [SourceBlock(document_id, str(path), path.name, row['text'], row['sheet_name'],
+                    {'sheet_name': row['sheet_name'], 'row_start': row['row'], 'row_end': row['row'],
+                     'column_count': row['sheet_actual_last_column'], 'native_xlsx_row': {k: v for k, v in row.items() if k != 'text'}})
+                    for row in sparse_workbook_rows(path)]
+            else:
+                blocks = [block for sheet in workbook.worksheets if (block := self._build_sheet_block(sheet, path, document_id)) is not None]
         except OSError as error:
             return XLSXLoadResult(
                 status="read_error",

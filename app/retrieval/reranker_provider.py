@@ -33,6 +33,10 @@ class BGERerankerProvider:
             return []
         self.load()
         assert self.model is not None
+        for passage in passages:
+            tokens = self.model.tokenizer(question, passage, truncation=False, add_special_tokens=True)
+            if len(tokens['input_ids']) > self.max_length:
+                raise ValueError('Reranker pair exceeds its explicit token budget; split before scoring')
         raw_scores = self.model.compute_score(  # type: ignore[attr-defined]
             [[question, passage] for passage in passages],
             batch_size=2,
